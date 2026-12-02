@@ -1,53 +1,68 @@
-# Discord TR Bypass (macOS)
+# Discord TR Bypass (Mac)
 
-VPN kullanmadan Discord'a girmek için. **Ping'ini etkilemez:** sadece Discord'un trafiği bilgisayarındaki küçük bir yerel proxy'den ([SpoofDPI](https://github.com/xvzc/SpoofDPI)) geçer. Oyunlar ve diğer her şey normal internetinden gider. Uzak sunucu yok, VPN yok.
+VPN olmadan Discord'a girmek için. **Ping'ini etkilemez:** sadece Discord, bilgisayarındaki küçük bir yerel proxy'den ([SpoofDPI](https://github.com/xvzc/SpoofDPI)) geçer. Oyunlar ve diğer her şey normal internetinden gider. Uzak sunucu yok, VPN yok.
 
-## Kurulum
+## Kurulum (tek adım)
 
-[Homebrew](https://brew.sh) kurulu olmalı. Terminal'i aç ve şunu yapıştır:
+1. **Terminal'i aç:** klavyede `⌘ Command + Boşluk`'a bas, `Terminal` yaz, Enter'a bas.
+2. Aşağıdaki satırın tamamını kopyala, Terminal'e yapıştır (`⌘ Command + V`) ve **Enter**'a bas:
 
 ```bash
-git clone https://github.com/mes28io/discord-tr-bypass.git && cd discord-tr-bypass && ./install.sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/mes28io/discord-tr-bypass/main/install.sh)"
 ```
 
-Kurulum şunları yapar:
-1. SpoofDPI'yi kurar (ilk seferde birkaç dakika sürebilir).
-2. **Senin internetinde** hangi engel aşma yönteminin çalıştığını test eder ve onu seçer. Operatörler farklı olduğu için bu adım önemli.
-3. Discord kurulu değilse proxy üzerinden indirip kurar.
-4. İki arka plan yardımcısı kurar, ikisi de oturum açınca kendiliğinden başlar:
+3. Ekrandaki yönergeleri takip et ve bitene kadar Terminal'i kapatma.
+
+**Kurulum sırasında bilmen gerekenler:**
+- **Mac şifreni isteyebilir.** Yazarken ekranda hiçbir şey görünmez, bu normal. Yazıp Enter'a bas.
+- Mac'inde Homebrew yoksa önce onu kurar. "Press RETURN" derse Enter'a bas. Apple "Komut Satırı Araçları" penceresi açarsa **Yükle**'ye bas.
+- İlk kurulum **10-20 dakika** sürebilir, takıldı sanma.
+- Sonunda ping düzeltmesi isteyip istemediğini sorar (aşağıda anlatıldı). `e` ya da `h` yazıp Enter'a bas.
+
+Bitince **Discord'u normal şekilde aç**, hangi ikondan açtığın fark etmez. Bir an "Update failed" yazısı görürsen bekle, kendini düzeltip açılır.
+
+macOS "Arka plan öğeleri eklendi" bildirimi gösterirse **izin verili bırak**, yoksa otomatik kısım çalışmaz.
+
+## Ne yapıyor?
+
+1. Gerekirse Homebrew'u kurar (Mac için standart program yükleyicisi).
+2. SpoofDPI'yi kurar.
+3. **Senin internetinde** hangi engel aşma yönteminin çalıştığını test eder ve onu seçer (her operatör farklı).
+4. Discord kurulu değilse indirip kurar.
+5. Mac açılınca kendiliğinden başlayan iki küçük yardımcı kurar:
    - **Proxy:** sadece Discord'un kullandığı yerel proxy.
-   - **Watcher:** Discord proxy'siz açılırsa (Dock ikonu, Spotlight, güncelleme sonrası yeniden başlama) onu kapatıp proxy ile yeniden açar.
+   - **Otomatik düzeltici:** Discord proxy'siz açılırsa onu kapatıp proxy ile yeniden açar.
 
-Bundan sonra **Discord'u normal şekilde aç**, hangi ikondan açtığın fark etmez. Bir an "Update failed" yazısı görürsen bekle, kendini proxy ile yeniden başlatır.
+## Ping düzeltmesi (isteğe bağlı)
 
-macOS "Arka plan öğeleri eklendi" bildirimi gösterebilir. **İzin verili bırak**, yoksa otomatik kısım çalışmaz.
+Wi-Fi'de oyunda ping arada bir zıplıyorsa (örneğin 15 ms'den 300 ms'ye) sebep büyük ihtimalle macOS'un AirDrop/Handoff için kullandığı **AWDL** özelliği. Bu düzeltme AWDL'yi kapalı tutar. Kurulumun sonunda `e` dersen kurulur.
 
-## Ping zıplıyorsa (isteğe bağlı)
-
-Wi-Fi'de oyun ping'in arada bir zıplıyorsa (örneğin 15 ms'den 300 ms'ye) sebebi büyük ihtimalle macOS'un AirDrop/Handoff için kullandığı **AWDL** arayüzü. Bu düzeltme AWDL'yi kapalı tutar:
+Sonradan kurmak istersen:
 
 ```bash
-sudo ./ping-fix/install.sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/mes28io/discord-tr-bypass/main/ping-fix/install.sh)"
 ```
 
-AirDrop lazım olunca Uygulamalar'daki **AirDrop Aç** uygulamasına tıkla. AirDrop 10 dakika açık kalır, sonra kendiliğinden kapanır.
+AirDrop lazım olunca Uygulamalar'daki **AirDrop Aç** uygulamasına tıkla. 10 dakika açık kalır, sonra kendiliğinden kapanır.
 
 ## Kaldırma
 
 ```bash
-./uninstall.sh
+"$HOME/Library/Application Support/discord-bypass/uninstall.sh"
 ```
 
+Ping düzeltmesini kaldırmak için:
+
 ```bash
-sudo ./ping-fix/uninstall.sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/mes28io/discord-tr-bypass/main/ping-fix/uninstall.sh)"
 ```
 
 ## Sorun giderme
 
-- **Discord açılmıyor / sürekli "Update failed":** Kurulumu tekrar çalıştır (`./install.sh`). Operatör yöntem değiştirmiş olabilir; kurulum yöntemleri yeniden test eder.
+- **Discord açılmıyor / sürekli "Update failed":** Kurulum komutunu tekrar çalıştır. Operatör yöntem değiştirmiş olabilir; kurulum yöntemleri yeniden test eder.
+- **"Hiçbir yöntem Discord'a ulaşamadı":** Ekranın görüntüsünü alıp kurulumu sana göndereni haberdar et ya da bir issue aç.
 - **Proxy logu:** `~/Library/Logs/spoofdpi-discord.log`
-- **Sesli kanal bağlanmıyor:** Ses UDP kullanır ve proxy'den geçmez. Genelde engelli değildir, ama sorun olursa issue aç.
 
 ---
 
-*English:* macOS installer that routes only Discord through a local SpoofDPI proxy to get past DPI/DNS blocking in Turkey, without a VPN and without affecting game latency. Run `./install.sh`; it auto-detects a working bypass method for your ISP.
+*English:* macOS installer that routes only Discord through a local SpoofDPI proxy to get past DPI/DNS blocking in Turkey, without a VPN and without affecting game latency. Installs Homebrew if needed and auto-detects a working bypass method for the ISP. One-liner: `bash -c "$(curl -fsSL https://raw.githubusercontent.com/mes28io/discord-tr-bypass/main/install.sh)"`

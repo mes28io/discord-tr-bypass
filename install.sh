@@ -2,8 +2,12 @@
 # Discord TR Bypass — macOS installer
 # Runs Discord through a local SpoofDPI proxy (no VPN, no remote server).
 # Only Discord uses the proxy; games and everything else stay on your normal connection.
+#
+# One-line install (paste into Terminal):
+#   bash -c "$(curl -fsSL https://raw.githubusercontent.com/mes28io/discord-tr-bypass/main/install.sh)"
 set -e
 
+REPO_RAW="https://raw.githubusercontent.com/mes28io/discord-tr-bypass/main"
 PORT=8089
 PROBE_PORT=8090
 DIR="$HOME/Library/Application Support/discord-bypass"
@@ -15,25 +19,40 @@ say()  { printf "\n\033[1;36m==>\033[0m %s\n" "$*"; }
 ok()   { printf "   \033[32m✓\033[0m %s\n" "$*"; }
 die()  { printf "\n\033[31m✗ %s\033[0m\n" "$*"; exit 1; }
 
-[ "$(uname)" = "Darwin" ] || die "This installer is for macOS only."
-[ "$(id -u)" != 0 ] || die "Do not run with sudo. Run: ./install.sh"
+[ "$(uname)" = "Darwin" ] || die "Bu kurulum sadece Mac için."
+[ "$(id -u)" != 0 ] || die "sudo ile çalıştırma. Komutu olduğu gibi yapıştır."
 
-# --- 1. Homebrew + SpoofDPI -------------------------------------------------
-say "Checking Homebrew"
-if ! command -v brew >/dev/null; then
-  for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)"; done
+load_brew() {
+  command -v brew >/dev/null && return 0
+  for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    [ -x "$b" ] && eval "$("$b" shellenv)" && return 0
+  done
+  return 1
+}
+
+# --- 1. Homebrew --------------------------------------------------------------
+say "Homebrew kontrol ediliyor"
+if ! load_brew; then
+  echo "   Homebrew yok, şimdi kurulacak (Mac'ler için standart program yükleyicisi)."
+  echo "   • Mac şifreni isteyecek: yazarken ekranda görünmez, yazıp Enter'a bas."
+  echo "   • 'Press RETURN' derse Enter'a bas."
+  echo "   • Apple 'Komut Satırı Araçları' kurulumu isteyebilir, 'Yükle' de."
+  echo "   Bu adım 5-15 dakika sürebilir."
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" \
+    || die "Homebrew kurulamadı. İnternetini kontrol edip komutu tekrar çalıştır."
+  load_brew || die "Homebrew kuruldu ama bulunamadı. Terminal'i kapatıp aç ve komutu tekrar çalıştır."
 fi
-command -v brew >/dev/null || die "Homebrew not found. Install it from https://brew.sh then run this again."
 ok "$(brew --version | head -1)"
 
-say "Installing SpoofDPI (may take a few minutes)"
-brew list spoofdpi >/dev/null 2>&1 || brew install spoofdpi
+# --- 2. SpoofDPI --------------------------------------------------------------
+say "SpoofDPI kuruluyor (birkaç dakika sürebilir)"
+brew list spoofdpi >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install spoofdpi
 SPOOF="$(brew --prefix)/bin/spoofdpi"
-[ -x "$SPOOF" ] || die "spoofdpi not found at $SPOOF"
-ok "spoofdpi installed"
+[ -x "$SPOOF" ] || die "spoofdpi bulunamadı: $SPOOF"
+ok "SpoofDPI kurulu"
 
-# --- 2. Find a bypass method that works on this connection ------------------
-say "Testing bypass methods on your internet connection"
+# --- 3. Find a bypass method that works on this connection --------------------
+say "İnternetinde hangi yöntemin çalıştığı test ediliyor"
 URLS=(
   "https://discord.com/api/v9/gateway"
   "https://gateway.discord.gg/"
@@ -68,16 +87,18 @@ probe() {
 }
 
 CHOSEN=""
+n=0
 for m in "${METHODS[@]}"; do
+  n=$((n+1))
   r=$(probe "$m")
-  printf "   %-60s %s\n" "$m" "$r"
+  printf "   Yöntem %d: %s başarılı\n" "$n" "$r"
   if [ "${r%/*}" = "${r#*/}" ]; then CHOSEN="$m"; break; fi
 done
-[ -n "$CHOSEN" ] || die "No method reached Discord on this connection. Open an issue with your ISP name."
-ok "Using: $CHOSEN"
+[ -n "$CHOSEN" ] || die "Hiçbir yöntem Discord'a ulaşamadı. Bu ekranın görüntüsünü gönder."
+ok "Çalışan yöntem bulundu (yöntem $n)"
 
-# --- 3. Write config + helper scripts ---------------------------------------
-say "Installing helpers"
+# --- 4. Write config + helper scripts -----------------------------------------
+say "Yardımcılar kuruluyor"
 mkdir -p "$DIR" "$AGENTS"
 printf '%s\n' "$SPOOF" > "$DIR/spoofdpi-path"
 printf '%s\n' "$CHOSEN" > "$DIR/method"
@@ -114,7 +135,18 @@ while true; do
   sleep 1
 done
 EOF
-chmod +x "$DIR/proxy.sh" "$DIR/watch.sh"
+
+cat > "$DIR/uninstall.sh" <<'EOF'
+#!/bin/bash
+# Removes the Discord bypass helpers. Discord and SpoofDPI themselves stay installed.
+for l in local.discord-proxy-watch local.spoofdpi-discord; do
+  launchctl bootout "gui/$(id -u)/$l" 2>/dev/null
+  rm -f "$HOME/Library/LaunchAgents/$l.plist"
+done
+rm -rf "$HOME/Library/Application Support/discord-bypass"
+echo "Discord bypass kaldırıldı."
+EOF
+chmod +x "$DIR/proxy.sh" "$DIR/watch.sh" "$DIR/uninstall.sh"
 
 agent() { # label script [log]
   cat > "$AGENTS/$1.plist" <<EOF
@@ -138,25 +170,34 @@ pkill -f "spoofdpi.*127.0.0.1:$PORT" 2>/dev/null || true
 sleep 1
 agent local.spoofdpi-discord "$DIR/proxy.sh" "$LOG"
 for i in $(seq 1 50); do lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1 && break; sleep 0.1; done
-lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1 || die "Proxy did not start. See $LOG"
-ok "Proxy running on 127.0.0.1:$PORT (starts at login)"
+lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1 || die "Proxy başlamadı. Log: $LOG"
+ok "Proxy çalışıyor (Mac açılınca kendiliğinden başlar)"
 
-# --- 4. Discord -------------------------------------------------------------
+# --- 5. Discord ---------------------------------------------------------------
 if [ ! -d "$DISCORD_APP" ]; then
-  say "Installing Discord (downloaded through the proxy)"
+  say "Discord indiriliyor ve kuruluyor"
   HTTPS_PROXY="http://127.0.0.1:$PORT" HTTP_PROXY="http://127.0.0.1:$PORT" \
     HOMEBREW_NO_AUTO_UPDATE=1 brew install --cask discord
 fi
-[ -d "$DISCORD_APP" ] || die "Discord.app not found in /Applications"
-ok "Discord present"
+[ -d "$DISCORD_APP" ] || die "Discord kurulamadı."
+ok "Discord kurulu"
 
 agent local.discord-proxy-watch "$DIR/watch.sh"
-ok "Watcher running (any Discord icon now works)"
+ok "Otomatik düzeltici çalışıyor (Discord'u hangi ikondan açarsan aç çalışır)"
 
-# copy uninstaller next to the helpers
-cp "$(cd "$(dirname "$0")" && pwd)/uninstall.sh" "$DIR/uninstall.sh" 2>/dev/null || true
+# --- 6. Optional ping fix -----------------------------------------------------
+if (exec < /dev/tty) 2>/dev/null; then
+  printf "\n   Wi-Fi'de oyunda ping zıplıyor mu? Ping düzeltmesini de kurayım mı? (e/h) "
+  { read -r ans < /dev/tty; } 2>/dev/null || ans=h
+  case "$ans" in
+    e|E|evet|y|Y|yes)
+      echo "   Mac şifreni isteyecek (yazarken görünmez, yazıp Enter'a bas)."
+      sudo /bin/bash -c "$(curl -fsSL "$REPO_RAW/ping-fix/install.sh")" || echo "   Ping düzeltmesi kurulamadı, Discord kısmı yine de hazır."
+      ;;
+  esac
+fi
 
-say "Done! Open Discord normally."
-echo "   If it shows 'Update failed' for a second, wait — it restarts itself with the proxy."
-echo "   macOS may show 'Background items added' — keep them allowed."
-echo "   To remove: ./uninstall.sh"
+say "Hazır! 🎉 Discord'u normal şekilde aç."
+echo "   • Bir an 'Update failed' yazarsa bekle, kendini düzeltip açılır."
+echo "   • macOS 'Arka plan öğeleri eklendi' derse izin ver / öyle bırak."
+echo "   • Kaldırmak için: \"$DIR/uninstall.sh\""
